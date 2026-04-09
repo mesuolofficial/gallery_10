@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+    <title>Holographic Portal Gallery | Glassmorphism + Wormhole Transition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: #050510;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        /* Animated particle canvas (background) */
+        #particleCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Main content */
+        .container {
+            position: relative;
+            z-index: 2;
+            padding: 2rem 1.5rem 4rem;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 3rem;
+            text-shadow: 0 0 15px rgba(0,255,255,0.5);
+        }
+        .header h1 {
+            font-size: 2.8rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #aaffff, #ff88ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .header p {
+            opacity: 0.8;
+        }
+
+        /* Portal Grid */
+        .portal-grid {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 2.5rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Hexagonal portal card */
+        .portal {
+            position: relative;
+            width: 200px;
+            height: 230px;
+            cursor: pointer;
+            transition: transform 0.2s;
+            clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+            background: rgba(20, 30, 55, 0.4);
+            backdrop-filter: blur(12px);
+            border: 2px solid transparent;
+            border-radius: 0; /* clip-path handles shape */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+        /* Animated gradient border (pseudo-element) */
+        .portal::before {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            background: linear-gradient(115deg, #00ffff, #ff00ff, #00ffff);
+            background-size: 200% 200%;
+            clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+            z-index: -1;
+            animation: borderFlow 3s ease infinite;
+            transition: opacity 0.3s;
+        }
+        @keyframes borderFlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .portal:hover::before {
+            opacity: 1;
+            filter: blur(2px);
+        }
+        /* Ripple pulse on hover */
+        .portal::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            background: rgba(0, 255, 255, 0.3);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            transition: width 0.3s, height 0.3s;
+            pointer-events: none;
+            z-index: -1;
+        }
+        .portal:hover::after {
+            width: 220px;
+            height: 220px;
+        }
+        .portal-img {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid rgba(255,255,255,0.6);
+            transition: transform 0.3s ease, box-shadow 0.3s;
+            box-shadow: 0 0 15px cyan;
+        }
+        .portal:hover .portal-img {
+            transform: scale(1.1);
+            box-shadow: 0 0 25px magenta;
+        }
+        .portal-title {
+            margin-top: 1rem;
+            font-weight: 600;
+            color: white;
+            text-shadow: 0 0 5px cyan;
+            transition: text-shadow 0.2s;
+        }
+        .portal:hover .portal-title {
+            text-shadow: 0 0 12px magenta;
+        }
+        .portal-meta {
+            font-size: 0.7rem;
+            opacity: 0.7;
+            margin-top: 5px;
+        }
+
+        /* Mobile: smaller portals */
+        @media (max-width: 680px) {
+            .portal {
+                width: 150px;
+                height: 175px;
+            }
+            .portal-img {
+                width: 70px;
+                height: 70px;
+            }
+            .portal-title {
+                font-size: 0.85rem;
+            }
+        }
+
+        /* Full-screen wormhole overlay */
+        .wormhole {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            backdrop-filter: blur(20px);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.5s, visibility 0.5s;
+            transform: scale(0.8) rotate(0deg);
+        }
+        .wormhole.active {
+            opacity: 1;
+            visibility: visible;
+            transform: scale(1) rotate(360deg);
+            transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.4, 1.2), opacity 0.5s;
+        }
+        .wormhole-content {
+            max-width: 500px;
+            width: 85%;
+            background: rgba(30,40,70,0.7);
+            backdrop-filter: blur(20px);
+            border-radius: 48px;
+            padding: 2rem;
+            text-align: center;
+            color: white;
+            border: 1px solid rgba(0,255,255,0.4);
+            box-shadow: 0 0 40px rgba(0,255,255,0.3);
+        }
+        .wormhole-content h2 {
+            font-size: 2rem;
+            margin-bottom: 1rem;
+        }
+        .wormhole-content .desc {
+            margin: 1rem 0;
+            line-height: 1.4;
+        }
+        .wormhole-gallery {
+            display: flex;
+            gap: 0.8rem;
+            overflow-x: auto;
+            padding: 1rem 0;
+            margin: 1rem 0;
+        }
+        .wormhole-gallery img {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 16px;
+            border: 2px solid cyan;
+        }
+        .close-wormhole {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 2rem;
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            cursor: pointer;
+        }
+        .wormhole-btn {
+            background: linear-gradient(45deg, cyan, magenta);
+            border: none;
+            padding: 10px 24px;
+            border-radius: 40px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 3rem;
+            color: #88aaff;
+            font-size: 0.7rem;
+        }
+    </style>
+</head>
+<body>
+<canvas id="particleCanvas"></canvas>
+
+<div class="container">
+    <div class="header">
+        <h1><i class="fas fa-dharmachakra"></i> Holographic Portals</h1>
+        <p>Hexagonal gateways • Animated borders • Wormhole transition</p>
+    </div>
+    <div class="portal-grid" id="portalGrid"></div>
+    <footer>Hover for ripple & glow • Click to enter wormhole</footer>
+</div>
+
+<div id="wormholeOverlay" class="wormhole">
+    <button class="close-wormhole" id="closeWormhole">&times;</button>
+    <div class="wormhole-content" id="wormholeContent">
+        <!-- dynamic content -->
+    </div>
+</div>
+
+<script>
+    // ---------- ALBUM DATA (with dummy gallery images) ----------
+    const albums = [
+        { id: 0, title: "Neon Abyss", desc: "Glowing streets, synthwave dreams, and electric reveries.", photoCount: 42, cover: "https://picsum.photos/id/0/200/200", gallery: ["https://picsum.photos/id/0/400/400","https://picsum.photos/id/1/400/400","https://picsum.photos/id/2/400/400"] },
+        { id: 1, title: "Crystal Peaks", desc: "Icy summits, aurora skies, and mystical silence.", photoCount: 38, cover: "https://picsum.photos/id/104/200/200", gallery: ["https://picsum.photos/id/104/400/400","https://picsum.photos/id/105/400/400","https://picsum.photos/id/106/400/400"] },
+        { id: 2, title: "Retro Rift", desc: "VHS glow, pixel memories, and time warp.", photoCount: 27, cover: "https://picsum.photos/id/111/200/200", gallery: ["https://picsum.photos/id/111/400/400","https://picsum.photos/id/112/400/400","https://picsum.photos/id/113/400/400"] },
+        { id: 3, title: "Ocean Portal", desc: "Deep currents, bioluminescence, and ancient secrets.", photoCount: 53, cover: "https://picsum.photos/id/15/200/200", gallery: ["https://picsum.photos/id/15/400/400","https://picsum.photos/id/16/400/400","https://picsum.photos/id/17/400/400"] },
+        { id: 4, title: "Urban Mirage", desc: "Skyscraper reflections, neon haze, and city pulse.", photoCount: 34, cover: "https://picsum.photos/id/20/200/200", gallery: ["https://picsum.photos/id/20/400/400","https://picsum.photos/id/21/400/400","https://picsum.photos/id/22/400/400"] },
+        { id: 5, title: "Golden Eclipse", desc: "Solar flares, twilight magic, and celestial glow.", photoCount: 29, cover: "https://picsum.photos/id/10/200/200", gallery: ["https://picsum.photos/id/10/400/400","https://picsum.photos/id/11/400/400","https://picsum.photos/id/12/400/400"] }
+    ];
+
+    const portalGrid = document.getElementById('portalGrid');
+    const wormholeOverlay = document.getElementById('wormholeOverlay');
+    const wormholeContent = document.getElementById('wormholeContent');
+    const closeWormholeBtn = document.getElementById('closeWormhole');
+
+    // Build portals
+    function buildPortals() {
+        portalGrid.innerHTML = '';
+        albums.forEach((album, idx) => {
+            const portal = document.createElement('div');
+            portal.className = 'portal';
+            portal.setAttribute('data-idx', idx);
+            portal.innerHTML = `
+                <img class="portal-img" src="${album.cover}" alt="${album.title}" loading="lazy">
+                <div class="portal-title">${escapeHtml(album.title)}</div>
+                <div class="portal-meta"><i class="fas fa-camera"></i> ${album.photoCount}</div>
+            `;
+            portal.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openWormhole(album);
+            });
+            portalGrid.appendChild(portal);
+        });
+    }
+
+    // Open wormhole with album details
+    function openWormhole(album) {
+        // Generate gallery thumbnails
+        const galleryHtml = album.gallery.map(imgUrl => `<img src="${imgUrl}" loading="lazy">`).join('');
+        wormholeContent.innerHTML = `
+            <h2>🌀 ${escapeHtml(album.title)}</h2>
+            <div class="desc">${escapeHtml(album.desc)}</div>
+            <div class="wormhole-gallery">${galleryHtml}</div>
+            <button class="wormhole-btn" id="wormholeExploreBtn"><i class="fas fa-eye"></i> Explore Full Gallery</button>
+        `;
+        wormholeOverlay.classList.add('active');
+        document.body.style.overflow = 'hidden';
+        // Re-attach button event after dynamic injection
+        const exploreBtn = document.getElementById('wormholeExploreBtn');
+        if (exploreBtn) {
+            exploreBtn.addEventListener('click', () => {
+                alert(`Opening full gallery for "${album.title}" (${album.photoCount} photos) – would integrate lightbox here.`);
+            });
+        }
+    }
+
+    function closeWormhole() {
+        wormholeOverlay.classList.remove('active');
+        document.body.style.overflow = '';
+    }
+
+    closeWormholeBtn.addEventListener('click', closeWormhole);
+    wormholeOverlay.addEventListener('click', (e) => {
+        if (e.target === wormholeOverlay) closeWormhole();
+    });
+
+    function escapeHtml(str) {
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    // ---------- PARTICLE FIELD (Canvas) ----------
+    const canvas = document.getElementById('particleCanvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    let mouseX = 0, mouseY = 0;
+    let canvasWidth, canvasHeight;
+
+    function resizeCanvas() {
+        canvasWidth = window.innerWidth;
+        canvasHeight = window.innerHeight;
+        canvas.width = canvasWidth;
+        canvas.height = canvasHeight;
+    }
+
+    class Particle {
+        constructor() {
+            this.x = Math.random() * canvasWidth;
+            this.y = Math.random() * canvasHeight;
+            this.size = Math.random() * 2 + 1;
+            this.speedX = (Math.random() - 0.5) * 0.8;
+            this.speedY = (Math.random() - 0.5) * 0.8;
+            this.color = `hsl(${Math.random() * 60 + 180}, 80%, 60%)`;
+        }
+        update() {
+            this.x += this.speedX;
+            this.y += this.speedY;
+            // mouse influence: slight repulsion
+            const dx = mouseX - this.x;
+            const dy = mouseY - this.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 100) {
+                const angle = Math.atan2(dy, dx);
+                const force = (100 - dist) / 100 * 0.5;
+                this.x -= Math.cos(angle) * force;
+                this.y -= Math.sin(angle) * force;
+            }
+            // wrap around
+            if (this.x < 0) this.x = canvasWidth;
+            if (this.x > canvasWidth) this.x = 0;
+            if (this.y < 0) this.y = canvasHeight;
+            if (this.y > canvasHeight) this.y = 0;
+        }
+        draw() {
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+            ctx.fillStyle = this.color;
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = 'cyan';
+            ctx.fill();
+        }
+    }
+
+    function initParticles() {
+        particles = [];
+        const particleCount = Math.min(150, Math.floor(window.innerWidth * 0.2));
+        for (let i = 0; i < particleCount; i++) {
+            particles.push(new Particle());
+        }
+    }
+
+    function animateParticles() {
+        if (!ctx) return;
+        ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+        ctx.shadowBlur = 0;
+        for (let p of particles) {
+            p.update();
+            p.draw();
+        }
+        requestAnimationFrame(animateParticles);
+    }
+
+    window.addEventListener('resize', () => {
+        resizeCanvas();
+        initParticles();
+    });
+    window.addEventListener('mousemove', (e) => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+    });
+    // touch move for mobile
+    window.addEventListener('touchmove', (e) => {
+        if (e.touches.length) {
+            mouseX = e.touches[0].clientX;
+            mouseY = e.touches[0].clientY;
+        }
+    });
+
+    resizeCanvas();
+    initParticles();
+    animateParticles();
+    buildPortals();
+</script>
+</body>
+</html>
